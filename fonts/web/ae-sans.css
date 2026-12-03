@@ -1,0 +1,15 @@
+/* AE Sans: SIL Open Font License 1.1 */
+@font-face {
+  font-family: 'AE Sans';
+  src: url('AESans-Italic[opsz,wght].woff2') format('woff2');
+  font-weight: 100 1000;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'AE Sans';
+  src: url('AESans[opsz,wght].woff2') format('woff2');
+  font-weight: 100 1000;
+  font-style: normal;
+  font-display: swap;
+}
