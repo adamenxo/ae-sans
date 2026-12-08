@@ -2,7 +2,7 @@
 
 Usage: python3 finish.py <build_dir>
 Expects <build_dir>/AESans[opsz,wght].ttf and AESans-Italic[opsz,wght].ttf.
-Writes static fonts to <build_dir>/static/, named by weight number (AESans-100.ttf ...).
+Writes static fonts to <build_dir>/static/ with standard style names (AESans-Thin.ttf ...).
 """
 import os
 import sys
@@ -100,15 +100,18 @@ def vf_finish(path, italic):
 
 
 def static(vf_path, out_dir, italic, win):
-    for w, _ in WEIGHTS:
+    for w, label in WEIGHTS:
         vf = TTFont(vf_path)
         f = instantiateVariableFont(vf, {"opsz": STATIC_OPSZ, "wght": w}, updateFontNames=False, overlap=OverlapMode.REMOVE)
-        # Static styles are named by weight number ("100", "100 Italic"). 400 and 700
-        # share the legacy family "AE Sans" so the Bold and Italic buttons link to
-        # the real fonts; every other weight is its own legacy family.
-        style = f"{w} Italic" if italic else str(w)
+        # Standard style names (Thin ... ExtraBlack, each with an Italic). Regular and
+        # Bold share the legacy family "AE Sans" so the Bold and Italic buttons link
+        # to the real fonts; every other weight is its own legacy family.
+        if italic:
+            style = "Italic" if label == "Regular" else f"{label} Italic"
+        else:
+            style = label
         bold = w == 700
-        legacy_family = FAMILY if w in (400, 700) else f"{FAMILY} {w}"
+        legacy_family = FAMILY if w in (400, 700) else f"{FAMILY} {label}"
         legacy_sub = {(False, False): "Regular", (False, True): "Italic",
                       (True, False): "Bold", (True, True): "Bold Italic"}[(bold, italic)]
         ps = f"{PS_FAMILY}-{style.replace(' ', '')}"
@@ -119,9 +122,9 @@ def static(vf_path, out_dir, italic, win):
         style_bits(f, w, italic)
         if "STAT" in f:
             del f["STAT"]
-        wv = dict(value=w, name=str(w))
+        wv = dict(value=w, name=label)
         if w == 400:
-            wv.update(linkedValue=700)  # not elidable, so the style reads "400", not "Regular"
+            wv.update(flags=2, linkedValue=700)  # elidable: "AE Sans Italic", not "AE Sans Regular Italic"
         iv = dict(value=1, name="Italic") if italic else dict(value=0, name="Roman", flags=2, linkedValue=1)
         buildStatTable(f, [dict(tag="wght", name="Weight", values=[wv]), dict(tag="ital", name="Italic", values=[iv])],
                        elidedFallbackName="Regular", macNames=False)

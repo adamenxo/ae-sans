@@ -55,5 +55,5 @@ for round in 1 2; do
   python3 tools/finish.py build
 done
 python3 tools/collide.py --all build/needs.json build/static/*.ttf build/AESans*.ttf
-python3 tools/qa.py build/AESans*.ttf build/static/AESans-400.ttf build/static/AESans-700Italic.ttf build/static/AESans-1000.ttf
+python3 tools/qa.py build/AESans*.ttf build/static/AESans-Regular.ttf build/static/AESans-BoldItalic.ttf build/static/AESans-ExtraBlack.ttf
 python3 tools/check_overshoot.py --grid build/static/*.ttf build/AESans*.ttf || echo "overshoot check: features listed above are still off a line"
