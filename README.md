@@ -4,7 +4,7 @@ A free, open-source sans-serif by Adam Enzo, based on [DM Sans](https://github.c
 
 ![AE Sans overview](specimens/overview.png)
 
-- **Redesigned letters:** straight stem junctions (a b d m n p q r u), a squared t, a filled y, and a narrower single-storey g.
+- **Redesigned letters:** straight stem junctions (a b d m n p q r u), a squared t, a filled y, a narrower single-storey g, a straight-stemmed G, and an r whose arm end matches the t and f crossbars in thickness.
 - **Exact alignment, no overshoot:** round letters (o, e, g, O, S, 0 and the rest) stop exactly on the baseline, x-height, cap height, ascender and descender, the same as flat letters like x, H and p.
 - **Harmonised, tight spacing:** optical spacing at 72% of DM Sans' sidebearings, with collision guards checked at every weight and size.
 - **1,840 characters:** Latin (including Vietnamese, African, Pinyin), Cyrillic (Russian to Central Asian, Bulgarian and Serbian local forms, cursive italics), Greek (monotonic and polytonic), IPA and phonetics, core Coptic, currencies, fractions, superscripts and symbols.

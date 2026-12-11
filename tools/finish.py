@@ -19,7 +19,7 @@ WEIGHTS = [
 STATIC_OPSZ = 14
 FAMILY = "AE Sans"
 PS_FAMILY = "AESans"
-VERSION = "Version 1.000"
+VERSION = "Version 1.001"
 
 
 def set_names(font, ids):
@@ -67,7 +67,7 @@ def vf_finish(path, italic):
     font = TTFont(path)
     sub = "Italic" if italic else "Regular"
     set_names(font, {
-        1: FAMILY, 2: sub, 3: f"1.000;NONE;{PS_FAMILY}-{sub}", 4: f"{FAMILY} {sub}",
+        1: FAMILY, 2: sub, 3: f"{VERSION.split()[1]};NONE;{PS_FAMILY}-{sub}", 4: f"{FAMILY} {sub}",
         5: VERSION, 6: f"{PS_FAMILY}-{sub}", 16: None, 17: None,
         25: PS_FAMILY + ("Italic" if italic else ""),
     })
@@ -116,7 +116,7 @@ def static(vf_path, out_dir, italic, win):
                       (True, False): "Bold", (True, True): "Bold Italic"}[(bold, italic)]
         ps = f"{PS_FAMILY}-{style.replace(' ', '')}"
         set_names(f, {
-            1: legacy_family, 2: legacy_sub, 3: f"1.000;NONE;{ps}", 4: f"{FAMILY} {style}", 5: VERSION, 6: ps,
+            1: legacy_family, 2: legacy_sub, 3: f"{VERSION.split()[1]};NONE;{ps}", 4: f"{FAMILY} {style}", 5: VERSION, 6: ps,
             16: FAMILY, 17: style, 25: None,
         })
         style_bits(f, w, italic)

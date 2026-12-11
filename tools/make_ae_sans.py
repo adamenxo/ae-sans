@@ -42,6 +42,7 @@ STRAIGHTEN = [
     ("ae.ss02", 0, 32, 31),
     ("g.ss03", 0, 5, 4),
     ("t", 0, 12, 11),
+    ("G", 0, 3, 4),  # stem: vertical left edge from the bowl junction to the baseline
 ]
 MAX_SHIFT = 40  # units; anything larger means the source structure differs
 
@@ -154,7 +155,7 @@ def swap_g(font):
 
 def rename(font, italic=False):
     font.familyName = "AE Sans"
-    font.versionMajor, font.versionMinor = 1, 0
+    font.versionMajor, font.versionMinor = 1, 1
     values = {
         "copyrights": "Copyright 2026 Adam Enzo (AE Sans). "
         "Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts). "
@@ -192,9 +193,144 @@ def rename(font, italic=False):
             cp.value = sub(cp.value)
 
 
+CROSSBAR_GLYPHS = ["t", "f", "fi"]
+
+
+def r_arm_end(layer, t):
+    """Height of the r's arm end: its right-most vertical edge (upright-equivalent)."""
+    best = None
+    for p in layer.paths:
+        nd = p.nodes
+        for i in range(len(nd)):
+            a, b = nd[i - 1], nd[i]
+            if a.type == "offcurve" or b.type != "line":
+                continue
+            ax, bx = a.position.x - a.position.y * t, b.position.x - b.position.y * t
+            if abs(ax - bx) < 2 and abs(a.position.y - b.position.y) > 5 and (best is None or ax > best[0]):
+                best = (ax, abs(a.position.y - b.position.y))
+    return best[1]
+
+
+def crossbar_bottoms(layer, xh):
+    """(path, node) of every crossbar underside: horizontal edges just below the
+    x-height that sit under a horizontal edge on the x-height."""
+    edges = []
+    for pi, p in enumerate(layer.paths):
+        nd = p.nodes
+        for i in range(len(nd)):
+            a, b = nd[i - 1], nd[i]
+            if a.type != "offcurve" and b.type == "line" and abs(a.position.y - b.position.y) < 0.5 \
+                    and abs(a.position.x - b.position.x) > 5:
+                lo, hi = sorted((a.position.x, b.position.x))
+                edges.append((pi, (i - 1) % len(nd), i, a.position.y, lo, hi))
+    tops = [e for e in edges if abs(e[3] - xh) < 0.5]
+    out = set()
+    for e in edges:
+        if xh - 260 < e[3] < xh - 4 and any(min(e[5], tp[5]) - max(e[4], tp[4]) > 5 for tp in tops):
+            out |= {(e[0], e[1]), (e[0], e[2])}
+    return out
+
+
+def match_crossbars(font):
+    """Crossbars of t and f (and fi) as thick as the r's arm end, at every master.
+    The top stays on the x-height; the underside moves."""
+    r = font.glyphs["r"]
+    for name in CROSSBAR_GLYPHS:
+        g = font.glyphs[name]
+        if g is None:
+            continue
+        for layer in g.layers:
+            m = font.masters[layer.associatedMasterId]
+            t = tan_angle(font, layer)
+            xh = m.xHeight
+            target = r_arm_end(r.layers[m.id], t)
+            nodes = crossbar_bottoms(layer, xh)
+            ys = {round(layer.paths[pi].nodes[ni].position.y) for pi, ni in nodes}
+            if len(ys) != 1 or not 5 < target < 260:
+                raise SystemExit(f"{name}/{layer.name}: crossbar not found as expected ({ys}, r arm {target})")
+            new_y = xh - target
+            for pi, ni in nodes:
+                n = layer.paths[pi].nodes[ni]
+                dy = new_y - n.position.y
+                n.position = type(n.position)(round(n.position.x + dy * t), round(new_y))
+
+
+SPLIT = 0.25  # share of the gap taken by the crossbars; the r arm end takes the rest
+
+
+def r_arm_parts(layer, t):
+    """The r's arm end (right-most vertical edge) and the underside points from
+    its lower corner back to where the underside meets the stem."""
+    p = layer.paths[0]
+    nd = p.nodes
+    n = len(nd)
+    ux = lambda q: q.position.x - q.position.y * t
+    best = None
+    for i in range(n):
+        a, b = nd[i - 1], nd[i]
+        if a.type != "offcurve" and b.type == "line" and abs(ux(a) - ux(b)) < 2 and abs(a.position.y - b.position.y) > 5:
+            if best is None or ux(a) > best[0]:
+                best = (ux(a), (i - 1) % n, i)
+    _, i0, i1 = best
+    low, high = (i0, i1) if nd[i0].position.y < nd[i1].position.y else (i1, i0)
+    step = -1 if (low - 1) % n != high else 1          # walk away from the top corner
+    walk, k = [low], low
+    for _ in range(n):
+        k = (k + step) % n
+        q = nd[k]
+        if q.type != "offcurve":
+            prv, nxt = nd[(k - 1) % n], nd[(k + 1) % n]
+            vertical = abs(ux(prv) - ux(q)) < 1.5 and abs(ux(nxt) - ux(q)) < 1.5
+            if not q.smooth or vertical:
+                anchor = k
+                break
+        walk.append(k)
+    height = nd[high].position.y - nd[low].position.y
+    return p, low, walk, anchor, height
+
+
+def split_r_and_crossbars(font):
+    """r arm end and t/f crossbars meet at the same thickness: the crossbars take
+    SPLIT of the difference, the r arm end the rest. Crossbar tops stay on the
+    x-height; the r arm end keeps its top and its underside curve is rescaled
+    between the stem and the arm end, so it stays smooth."""
+    for m in font.masters:
+        t = math.tan(math.radians(m.italicAngle or 0))
+        xh = m.xHeight
+        rl = font.glyphs["r"].layers[m.id]
+        path, low, walk, anchor, arm = r_arm_parts(rl, t)
+        bars = {}
+        for name in CROSSBAR_GLYPHS:
+            L = font.glyphs[name].layers[m.id]
+            nodes = crossbar_bottoms(L, xh)
+            ys = {round(L.paths[pi].nodes[ni].position.y) for pi, ni in nodes}
+            if len(ys) != 1:
+                raise SystemExit(f"{name}/{m.name}: crossbar not found ({ys})")
+            bars[name] = (L, nodes, xh - ys.pop())
+        bar = bars["t"][2]
+        target = bar + SPLIT * (arm - bar)
+        if not (0 <= arm - bar < 80):
+            raise SystemExit(f"r/{m.name}: unexpected arm end {arm} vs crossbar {bar}")
+        for name, (L, nodes, _) in bars.items():
+            for pi, ni in nodes:
+                q = L.paths[pi].nodes[ni]
+                dy = (xh - target) - q.position.y
+                q.position = type(q.position)(round(q.position.x + dy * t), round(xh - target))
+        nd = path.nodes
+        y_a = nd[anchor].position.y
+        y_low = nd[low].position.y
+        y_new = y_low + (arm - target)
+        k = (y_new - y_a) / (y_low - y_a)
+        for i in walk:
+            q = nd[i]
+            y2 = y_a + (q.position.y - y_a) * k
+            q.position = type(q.position)(round(q.position.x + (y2 - q.position.y) * t), round(y2))
+
+
 def main(src, dst):
     font = glyphsLib.GSFont(src)
     straighten(font)
+    split_r_and_crossbars(font)
     fill_y(font)
     narrow_g(font)
     swap_g(font)
